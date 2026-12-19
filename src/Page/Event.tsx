@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Fragment, isValidElement, cloneElement, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
     IconCalendarEvent,
@@ -21,7 +21,7 @@ const EVENTS_HOSTING_SPOTLIGHT_EMBED =
 const EVENTS_HOSTING_SPOTLIGHT_WATCH = "https://youtu.be/OdhBViMDGGk?si=zPCOfuPcKQ_mffzJ";
 const SUMMER_CAMP_VIDEOS = [`${BASE}athletes/k1.mp4`, `${BASE}athletes/k2.mp4`, `${BASE}athletes/k3.mp4`] as const;
 const ISHOW_VIDEO_SRC = `${BASE}athletes/ishow.mp4`;
-const FLYER_IMAGES = [`${BASE}flyer11.webp`, `${BASE}flyerTR.webp`, `${BASE}new venue.webp`] as const;
+const FLYER_IMAGES = [`${BASE}program.webp`] as const;
 /** Transparent PNG — used as a soft watermark behind Upcoming Events (same spirit as the large "2026" motif) */
 const GYMNASTICS_SILHOUETTE_SRC = `${BASE}athletes/gymanstics.png`;
 
@@ -151,7 +151,7 @@ const ImageModal = ({
     );
 };
 
-const TypewriterText = ({ text }: { text: string }) => {
+const TypewriterText = ({ text }: { text: ReactNode }) => {
     const [animationKey, setAnimationKey] = useState(0);
 
     useEffect(() => {
@@ -163,28 +163,60 @@ const TypewriterText = ({ text }: { text: string }) => {
         return () => clearInterval(interval);
     }, []);
 
+    let charIndex = 0;
+
+    const renderTypedNodes = (node: ReactNode, keyPrefix = "tw"): ReactNode => {
+        if (node === null || node === undefined || typeof node === "boolean") {
+            return null;
+        }
+
+        if (typeof node === "string" || typeof node === "number") {
+            return String(node).split("").map((char, idx) => {
+                const delay = charIndex * 0.03;
+                charIndex += 1;
+                return (
+                    <motion.span
+                        key={`${keyPrefix}-${idx}`}
+                        initial={{ opacity: 0, display: "none" }}
+                        animate={{ opacity: 1, display: "inline" }}
+                        transition={{ delay, duration: 0 }}
+                    >
+                        {char}
+                    </motion.span>
+                );
+            });
+        }
+
+        if (Array.isArray(node)) {
+            return node.map((child, idx) => renderTypedNodes(child, `${keyPrefix}-${idx}`));
+        }
+
+        if (isValidElement<{ children?: ReactNode }>(node)) {
+            if (node.type === Fragment) {
+                return renderTypedNodes(node.props.children, `${keyPrefix}-frag`);
+            }
+
+            const { children } = node.props;
+            if (children === undefined || children === null) {
+                return cloneElement(node, { key: keyPrefix });
+            }
+
+            return cloneElement(
+                node,
+                { key: keyPrefix },
+                renderTypedNodes(children, `${keyPrefix}-el`)
+            );
+        }
+
+        return node;
+    };
+
     return (
         <motion.div
             key={animationKey}
             className="text-left whitespace-pre-wrap text-sm sm:text-base font-semibold tracking-wide text-cerulean-blue-900 dark:text-white mb-6 sm:mb-8 md:mb-10 min-h-[2rem] bg-white/60 dark:bg-cerulean-blue-900/60 p-5 sm:p-6 rounded-[1.5rem] shadow-md border border-bright-sun-300/40"
-            initial="hidden"
-            animate="visible"
-            variants={{
-                visible: { transition: { staggerChildren: 0.03 } },
-                hidden: {}
-            }}
         >
-            {text.split("").map((char, index) => (
-                <motion.span
-                    key={index}
-                    variants={{
-                        visible: { opacity: 1, display: "inline" },
-                        hidden: { opacity: 0, display: "none" }
-                    }}
-                >
-                    {char}
-                </motion.span>
-            ))}
+            {renderTypedNodes(text)}
             <motion.span
                 animate={{ opacity: [1, 0] }}
                 transition={{ repeat: Infinity, duration: 0.8 }}
@@ -229,26 +261,34 @@ const Event = () => {
                     aria-labelledby="upcoming-events-flyer-heading"
                     className="relative z-0 mx-auto mb-10 md:mb-14 max-w-5xl"
                 >
-                    <TypewriterText text={`Dear Champions Family,
+                    <TypewriterText
+                        text={
+                            <>
+                                {`Dear Champions Family,
 
-We would like to inform you that this weekend,our Gymnastics Programme will continue as scheduled, with the following adjustments:
+We are pleased to invite our Gymnasts, both Little Champions (Under 7) and Artistic Gymnastics (7+), to our Mini Best Holidays Gymnastics Camp for an active, educational and enjoyable festive holiday.
 
-🔹 Little Champions (Ages 2–6)
-📍 New Venue: Remera Corner Building, 2nd Floor, Gisimenti.
-🕒 Saturday & Sunday:
-Morning: 10:15–11:45 AM
-Afternoon: 3:15–4:45 PM
+- Camp: From 14 December 2026 – 3 January 2027
+- Venue: Remera Corner, Gisimenti
+- Registration: 9–13 December 2026
 
-🔹 Youth Gymnastics (Ages 7–17)
-📍 Venue and schedule remain unchanged.
-🕒 Saturday & Sunday:
-Morning: 10:00 AM–12:00 PM
-Afternoon: 3:00–5:00 PM
+Places are limited. Early registration is encouraged.
 
-Thank you for your continued trust and cooperation.
-
-The Champions Sports Academy
-We Are the Champions for Life!`} />
+Click the link below to register:
+`}
+                                <a
+                                    href="https://docs.google.com/forms/d/e/1FAIpQLSfklemakvb1s7DcY34FJA8TUf-6uEx7qM_osODUd99oEsuYCw/viewform?usp=publish-editor"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ color: "#1a73e8", textDecoration: "underline" }}
+                                >
+                                    Register here
+                                </a>
+                                {`
+We Are the Champions for Life!`}
+                            </>
+                        }
+                    />
 
                     <div className="relative overflow-hidden rounded-[1.75rem] border border-bright-sun-300/40 bg-gradient-to-br from-white via-bright-sun-50/90 to-cerulean-blue-100/50 shadow-[0_28px_80px_-28px_rgba(34,59,134,0.35),0_0_0_1px_rgba(251,191,36,0.2)] dark:border-bright-sun-400/25 dark:from-cerulean-blue-950 dark:via-cerulean-blue-900 dark:to-[#152a62] dark:shadow-[0_28px_80px_-24px_rgba(0,0,0,0.55)] md:rounded-[2.25rem]">
 
